@@ -1,0 +1,23 @@
+commit 87a75c23a445e3f079e107854c5b95106462376e
+Author: zzh-zzh-zzh <1292882190@qq.com>
+Date:   Fri Feb 10 23:09:44 2023 +0800
+
+    kernel/module.c: Ignore symbols crc check
+    
+    Change-Id: I1ec2933c8bf1ffd970a6c07fbe8b56636d67825f
+
+diff --git a/kernel/module.c b/kernel/module.c
+index bcadcef319dc..28c7df669c14 100644
+--- a/kernel/module.c
++++ b/kernel/module.c
+@@ -1287,9 +1287,7 @@ static int check_version(const struct load_info *info,
+ 	return 1;
+ 
+ bad_version:
+-	pr_warn("%s: disagrees about version of symbol %s\n",
+-	       info->name, symname);
+-	return 0;
++	return 1;
+ }
+ 
+ static inline int check_modstruct_version(const struct load_info *info,

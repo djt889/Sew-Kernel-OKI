@@ -1,0 +1,20 @@
+commit 04145fa006f7baa4cc308463a832b3d2496d005a
+Author: djt889 <djt889@163.com>
+Date:   Wed Aug 26 21:48:48 2026 +0800
+
+    R7.6: use ThinLTO for formal build
+
+diff --git a/arch/arm64/configs/gki_defconfig b/arch/arm64/configs/gki_defconfig
+index b92ee22bcaa1..7be24bd5e74c 100644
+--- a/arch/arm64/configs/gki_defconfig
++++ b/arch/arm64/configs/gki_defconfig
+@@ -111,7 +111,8 @@ CONFIG_CRYPTO_AES_ARM64_CE_BLK=y
+ CONFIG_KPROBES=y
+ CONFIG_JUMP_LABEL=y
+ CONFIG_SHADOW_CALL_STACK=y
+-CONFIG_LTO_CLANG_FULL=y
++# CONFIG_LTO_CLANG_FULL is not set
++CONFIG_LTO_CLANG_THIN=y
+ CONFIG_CFI_CLANG=y
+ CONFIG_LLVM_POLLY=y
+ CONFIG_MODULES=y

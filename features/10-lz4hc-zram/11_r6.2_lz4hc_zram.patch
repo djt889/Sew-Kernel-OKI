@@ -1,0 +1,20 @@
+commit 36bf651caf7a69313582636cca3902a03801a0d6
+Author: djt889 <djt889@163.com>
+Date:   Sat Aug 15 03:34:28 2026 +0800
+
+    R6.2: add LZ4HC zram compression support (jiuxia_r6 fragment)
+    
+    - CONFIG_CRYPTO_LZ4HC=y: LZ4HC high-compression mode for zram
+    - Paired with hfdem-addon module requesting lz4hc
+    - uname: 5.15.211-hfdem-JiuXia-R6.2-20260813
+
+diff --git a/arch/arm64/configs/jiuxia_r6.fragment b/arch/arm64/configs/jiuxia_r6.fragment
+index 4c3c9e516c7a..70b6c8bf6f1d 100644
+--- a/arch/arm64/configs/jiuxia_r6.fragment
++++ b/arch/arm64/configs/jiuxia_r6.fragment
+@@ -24,3 +24,5 @@ CONFIG_TCP_CONG_BBR=y
+ CONFIG_TCP_CONG_CUBIC=y
+ CONFIG_DEFAULT_BBR=y
+ CONFIG_DEFAULT_TCP_CONG="bbr"
++# LZ4HC zram compression (R6.2)
++CONFIG_CRYPTO_LZ4HC=y
