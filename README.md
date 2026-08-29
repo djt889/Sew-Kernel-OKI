@@ -1,150 +1,76 @@
-# How do I submit patches to Android Common Kernels
+# Sew-Kernel-OKI
 
-1. BEST: Make all of your changes to upstream Linux. If appropriate, backport to the stable releases.
-   These patches will be merged automatically in the corresponding common kernels. If the patch is already
-   in upstream Linux, post a backport of the patch that conforms to the patch requirements below.
-   - Do not send patches upstream that contain only symbol exports. To be considered for upstream Linux,
-additions of `EXPORT_SYMBOL_GPL()` require an in-tree modular driver that uses the symbol -- so include
-the new driver or changes to an existing driver in the same patchset as the export.
-   - When sending patches upstream, the commit message must contain a clear case for why the patch
-is needed and beneficial to the community. Enabling out-of-tree drivers or functionality is not
-not a persuasive case.
+Sew Kernel 移植到一加（OPLUS）设备的独立产品线。与主线 Sew Kernel
+（android_gki_kernel_5.15_common，小米 nuwa/vermeer）**完全独立维护**。
 
-2. LESS GOOD: Develop your patches out-of-tree (from an upstream Linux point-of-view). Unless these are
-   fixing an Android-specific bug, these are very unlikely to be accepted unless they have been
-   coordinated with kernel-team@android.com. If you want to proceed, post a patch that conforms to the
-   patch requirements below.
+## 当前目标设备
 
-# Common Kernel patch requirements
+**一加 Ace 2 Pro**（PJA110，SM8550 / 骁龙 8 Gen 2，ColorOS 16）
 
-- All patches must conform to the Linux kernel coding standards and pass `scripts/checkpatch.pl`
-- Patches shall not break gki_defconfig or allmodconfig builds for arm, arm64, x86, x86_64 architectures
-(see  https://source.android.com/setup/build/building-kernels)
-- If the patch is not merged from an upstream branch, the subject must be tagged with the type of patch:
-`UPSTREAM:`, `BACKPORT:`, `FROMGIT:`, `FROMLIST:`, or `ANDROID:`.
-- All patches must have a `Change-Id:` tag (see https://gerrit-review.googlesource.com/Documentation/user-changeid.html)
-- If an Android bug has been assigned, there must be a `Bug:` tag.
-- All patches must have a `Signed-off-by:` tag by the author and the submitter
+## 源码架构说明（重要）
 
-Additional requirements are listed below based on patch type
+一加/OPPO 的 GKI 开源体系是**三层结构**，本仓库对应的是 common 层：
 
-## Requirements for backports from mainline Linux: `UPSTREAM:`, `BACKPORT:`
+| 仓 | 内容 | WALT |
+|---|---|---|
+| `android_kernel_common_oneplus_sm8550`（本仓库基线） | GKI common（Linux 5.15.180，QCOM release `android13-5.15-2025-05_r6`，含 qcom KMI 符号表） | ❌ 无 |
+| `android_kernel_oneplus_sm8550` | **完整 vendor 内核源码**（含 `kernel/sched/walt/`、完整 sched/cpufreq） | ✅ 有 |
+| `android_kernel_modules_and_devicetree_oneplus_sm8550` | vendor 模块 + DTS | — |
 
-- If the patch is a cherry-pick from Linux mainline with no changes at all
-    - tag the patch subject with `UPSTREAM:`.
-    - add upstream commit information with a `(cherry picked from commit ...)` line
-    - Example:
-        - if the upstream commit message is
-```
-        important patch from upstream
+官方 boot.img 内核产自设备仓（带 WALT）。本仓库基于 common 层构建，
+**真机 vendor 调度模块（依赖 WALT vendor hook）的兼容性待实机验证**——
+这是当前已知的最大风险点。若验证失败，正确路径是迁移到设备仓基线重做移植。
 
-        This is the detailed description of the important patch
+## 5.15 世代 OKI 源码图谱（OnePlusOSS）
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
->- then Joe Smith would upload the patch for the common kernel as
-```
-        UPSTREAM: important patch from upstream
+5.15 内核世代（SM8550/骁龙 8g2）**只有 sm8550 一个 common 仓**：
 
-        This is the detailed description of the important patch
+- sm8450（8g1）/ sm8475（8+g1）→ Linux 5.10
+- sm8550（8g2）→ Linux **5.15** ← 本仓库
+- sm8650（8g3）及以后 → Linux 6.1+
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+sm8550 common 仓分支按机型 × 系统代：
+`oneplus/sm8550_{t_13.1|u_14.0.0|v_15.0.0|b_16.0.0}_{ace_2_pro|oneplus11|oneplus_12r|ace_3|oneplus_open}`
 
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry picked from commit c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
+OPPO 品牌（Find X6 Pro / Find N3，同 SM8550）在 oppo-source 有孪生仓
+`android_kernel_common_oppo_sm8550`（同为 5.15.180 系）。
 
-- If the patch requires any changes from the upstream version, tag the patch with `BACKPORT:`
-instead of `UPSTREAM:`.
-    - use the same tags as `UPSTREAM:`
-    - add comments about the changes under the `(cherry picked from commit ...)` line
-    - Example:
-```
-        BACKPORT: important patch from upstream
+## 移植的 Sew 特性
 
-        This is the detailed description of the important patch
+- binder_sched_opt（R7.6 重写版，transaction_received/restore_priority hooks）
+- sew_audit LSM（重复模块拦截 + 模块路径拦截）
+- KSHRINK_SLABD / KSHRINK_LRUVECD（memcg 所有权收缩）
+- SEW_MMAP_BYPASS（interactive cpuset 限定）
+- MI_RMAP_EFFICIENCY（回收期 rmap 优化）
+- SEW_ALLOC_ADJUST、throttle bypass hook、binder kvcalloc
+- ZSTDH 压缩、LZ4HC zram 后端
+- ipset 全家桶 + BBR TCP（默认拥塞算法，含 TCP_CONG_ADVANCED 门控）
+- CRC 校验移除（vendor 模块版本不符放行）
+- ThinLTO 构建
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+有意不移植：DRM 校验移除（5.15.180 无目标函数）、unionpower（小米 mihw 专属）、
+lz4jo（已废弃）、OPLUS_SCHED_TUNE（依赖未开源 vendor 仓）。
 
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry picked from commit c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        [joe: Resolved minor conflict in drivers/foo/bar.c ]
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
+## 对一加开源树的修复（原版不可编译）
+
+OnePlusOSS 的 common 仓直接编译 gki_defconfig 必挂，本仓库移除了四处
+指向未开源 vendor 仓的死引用：
+
+1. `init/Kconfig` source `kernel/oplus_cpu/sched/Kconfig`（gitlink 占位）
+2. `drivers/soc/Kconfig` source `drivers/soc/oplus/storage/Kconfig`
+3. `drivers/soc/Makefile` `obj-y += oplus/storage/`
+4. `gki_defconfig` `CONFIG_OPLUS_SCHED_TUNE=y`
+
+## 构建
+
+```bash
+make ARCH=arm64 LLVM=1 O=out gki_defconfig
+make ARCH=arm64 LLVM=1 -j16 O=out
 ```
 
-## Requirements for other backports: `FROMGIT:`, `FROMLIST:`,
+WSL clang 19 实测可用（官方指定 r450784e）。
 
-- If the patch has been merged into an upstream maintainer tree, but has not yet
-been merged into Linux mainline
-    - tag the patch subject with `FROMGIT:`
-    - add info on where the patch came from as `(cherry picked from commit <sha1> <repo> <branch>)`. This
-must be a stable maintainer branch (not rebased, so don't use `linux-next` for example).
-    - if changes were required, use `BACKPORT: FROMGIT:`
-    - Example:
-        - if the commit message in the maintainer tree is
-```
-        important patch from upstream
+## Releases
 
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
->- then Joe Smith would upload the patch for the common kernel as
-```
-        FROMGIT: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        (cherry picked from commit 878a2fd9de10b03d11d2f622250285c7e63deace
-         https://git.kernel.org/pub/scm/linux/kernel/git/foo/bar.git test-branch)
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-
-- If the patch has been submitted to LKML, but not accepted into any maintainer tree
-    - tag the patch subject with `FROMLIST:`
-    - add a `Link:` tag with a link to the submittal on lore.kernel.org
-    - add a `Bug:` tag with the Android bug (required for patches not accepted into
-a maintainer tree)
-    - if changes were required, use `BACKPORT: FROMLIST:`
-    - Example:
-```
-        FROMLIST: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        Link: https://lore.kernel.org/lkml/20190619171517.GA17557@someone.com/
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-## Requirements for Android-specific patches: `ANDROID:`
-
-- If the patch is fixing a bug to Android-specific code
-    - tag the patch subject with `ANDROID:`
-    - add a `Fixes:` tag that cites the patch with the bug
-    - Example:
-```
-        ANDROID: fix android-specific bug in foobar.c
-
-        This is the detailed description of the important fix
-
-        Fixes: 1234abcd2468 ("foobar: add cool feature")
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-- If the patch is a new feature
-    - tag the patch subject with `ANDROID:`
-    - add a `Bug:` tag with the Android bug (required for android-specific features)
-
+见 [Releases](https://github.com/djt889/Sew-Kernel-OKI/releases)。
+刷入前务必备份原 boot.img / 确认可 fastboot 回滚；需解锁 BL。
